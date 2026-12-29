@@ -20,8 +20,7 @@ Customers browse the menu, fill a cart and place orders. Delivery crew see and c
 7. [API reference](#api-reference)
 8. [Project structure](#project-structure)
 9. [How the pieces fit together](#how-the-pieces-fit-together)
-10. [Known limitations](#known-limitations)
-11. [Before deploying](#before-deploying)
+10. [Before deploying](#before-deploying)
 
 ---
 
@@ -258,8 +257,8 @@ The server sets `unit_price` and `price` from the menu item, so prices sent by a
 |---|---|---|---|
 | GET | `/api/orders` | logged in | Customers see their own, delivery crew see the ones assigned to them, managers see all |
 | POST | `/api/orders` | logged in | Place an order from your current cart. Send an empty body |
-| GET | `/api/orders/<id>` | logged in | One order |
-| PUT, PATCH | `/api/orders/<id>` | see [Known limitations](#known-limitations) | Change `status` and `delivery_crew` only |
+| GET | `/api/orders/<id>` | manager: any order; crew: assigned to them; customer: their own | One order. Others return 404 |
+| PUT, PATCH | `/api/orders/<id>` | manager: any order; crew: assigned to them | Change `status` and `delivery_crew` only. Crew cannot change `delivery_crew` (403) |
 
 Placing an order copies the cart into order items, works out the total on the server, and empties the cart, all in one transaction. An empty cart returns a 400.
 

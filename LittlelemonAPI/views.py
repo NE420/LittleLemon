@@ -8,7 +8,20 @@ from rest_framework import viewsets, status
 
 from .models import Category, menuItem, Cart, Order, OrderItem
 from .serializers import CategorySerializer, MenuItemSerializer, CartSerializer, OrderSerializer, OrderUpdateSerializer, UserSerilializer
-from .permissions import IsManager, IsManagerOrReadOnly, CanUpdateOrder, DeliveryCrewPermission
+from .permissions import (
+    IsManager, IsManagerOrReadOnly, CanUpdateOrder, DeliveryCrewPermission,
+    user_is_manager, user_is_delivery_crew,
+)
+
+
+def orders_visible_to(user):
+    """Managers and admins see every order, delivery crew the ones assigned
+    to them, everyone else only their own."""
+    if user_is_manager(user):
+        return Order.objects.all()
+    if user_is_delivery_crew(user):
+        return Order.objects.filter(delivery_crew=user)
+    return Order.objects.filter(user=user)
 
 
 class CategoriesView(generics.ListCreateAPIView):
@@ -56,14 +69,7 @@ class OrderView(generics.ListCreateAPIView):
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        user = self.request.user
-        if user.is_superuser:
-            return Order.objects.all()
-        if user.groups.count() == 0:
-            return Order.objects.all().filter(user=user)
-        if user.groups.filter(name='Delivery crew').exists():
-            return Order.objects.all().filter(delivery_crew=user)
-        return Order.objects.all()
+        return orders_visible_to(self.request.user)
 
     def create(self, request, *args, **kwargs):
         cart_items = Cart.objects.filter(user=request.user)
@@ -99,6 +105,10 @@ class SingleOrderView(generics.RetrieveUpdateAPIView):
     queryset = Order.objects.all()
     serializer_class = OrderSerializer
     permission_classes = [IsAuthenticated, CanUpdateOrder]
+
+    def get_queryset(self):
+        # Orders you may not see answer 404, so their ids reveal nothing.
+        return orders_visible_to(self.request.user)
 
     def get_serializer_class(self):
         if self.request.method in ('PUT', 'PATCH'):
